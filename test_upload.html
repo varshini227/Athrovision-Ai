@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Upload Test</title>
+    <style>
+        body { font-family: monospace; padding: 20px; background: #1a1a1a; color: #00ff00; }
+        .log { margin: 5px 0; padding: 5px; background: #0a0a0a; border-left: 3px solid #00ff00; }
+        .error { color: #ff0000; border-left-color: #ff0000; }
+        .success { color: #00ff00; }
+        .warning { color: #ffff00; }
+        button { padding: 10px 20px; margin: 10px 0; background: #00ff00; color: #000; cursor: pointer; }
+        input { padding: 5px; }
+    </style>
+</head>
+<body>
+    <h2>🔧 ArthroVision Upload Diagnostic Tool</h2>
+    
+    <div>
+        <button onclick="testBackend()">1️⃣ Test Backend Connection</button>
+        <button onclick="testEndpoint()">2️⃣ Test /analyze-video Endpoint</button>
+        <button onclick="document.getElementById('fileInput').click()">3️⃣ Select & Upload Video</button>
+        <input type="file" id="fileInput" accept="video/*" style="display:none">
+    </div>
+
+    <div id="logs"></div>
+
+    <script>
+        const logsDiv = document.getElementById('logs');
+
+        function log(msg, type = 'info') {
+            const line = document.createElement('div');
+            line.className = 'log ' + type;
+            line.textContent = new Date().toLocaleTimeString() + ' | ' + msg;
+            logsDiv.appendChild(line);
+            logsDiv.scrollTop = logsDiv.scrollHeight;
+            console.log(msg);
+        }
+
+        async function testBackend() {
+            log('🔍 Testing backend connection...', 'warning');
+            try {
+                const response = await fetch('/health');
+                const data = await response.json();
+                log('✅ Backend is running: ' + JSON.stringify(data), 'success');
+            } catch (error) {
+                log('❌ Backend NOT responding: ' + error.message, 'error');
+            }
+        }
+
+        async function testEndpoint() {
+            log('🔍 Testing /analyze-video endpoint...', 'warning');
+            
+            // Create a dummy file
+            const dummyVideo = new Blob(['dummy video content'], { type: 'video/mp4' });
+            const formData = new FormData();
+            formData.append('file', dummyVideo, 'test.mp4');
+            
+            try {
+                log('📤 Sending POST to /analyze-video', 'info');
+                const response = await fetch('/analyze-video', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    log('✅ Endpoint responded successfully', 'success');
+                    log('Response: ' + JSON.stringify(data).substring(0, 100) + '...', 'success');
+                } else {
+                    log('❌ Endpoint returned error: ' + (data.detail || response.status), 'error');
+                }
+            } catch (error) {
+                log('❌ Failed to reach endpoint: ' + error.message, 'error');
+            }
+        }
+
+        document.getElementById('fileInput').addEventListener('change', async function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            
+            log('📁 File selected: ' + file.name + ' (' + (file.size / 1024 / 1024).toFixed(2) + 'MB)', 'info');
+            
+            const formData = new FormData();
+            formData.append('file', file);
+            
+            try {
+                log('📤 Uploading to backend...', 'warning');
+                const response = await fetch('/analyze-video', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                log('📥 Response status: ' + response.status, 'info');
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    log('✅ Upload successful!', 'success');
+                    log('Got AI analysis with ' + data.frames.length + ' frames', 'success');
+                } else {
+                    log('❌ Upload failed: ' + (data.detail || 'Unknown error'), 'error');
+                }
+            } catch (error) {
+                log('❌ Upload error: ' + error.message, 'error');
+            }
+        });
+
+        log('🚀 Diagnostic tool ready', 'success');
+    </script>
+</body>
+</html>
